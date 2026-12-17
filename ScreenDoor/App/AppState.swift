@@ -202,7 +202,7 @@ final class AppState {
     }
 
     // UI state
-    var showTelemetryHUD: Bool = true
+    var showTelemetryHUD: Bool = false
     var captureStatusMessage: String = "Searching for USB capture card…"
     var isReceivingSignal: Bool = false
     var isMetalFXSpatialSupported: Bool = true

@@ -111,4 +111,4 @@ ScreenDoor/
 
 ## License
 
-ScreenDoor is released under the [MIT License](LICENSE).
+© 2026 Graywire Software. ScreenDoor is released under the [MIT License](LICENSE).
