@@ -1,3 +1,5 @@
+<img width="512" height="512" alt="ScreenDoor app icon" src="https://github.com/user-attachments/assets/c2e2a925-d7e6-4079-b7e3-cd876425fa2a" />
+
 # ScreenDoor
 
 Playback-only viewer for playing 1080p game consoles (and other HDMI devices) through a USB UVC capture card on Apple Silicon Macs — powered by zero-copy Metal and MetalFX.
