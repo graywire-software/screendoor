@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 716.5 597.2">
+  <!-- Generator: Adobe Illustrator 30.5.1, SVG Export Plug-In . SVG Version: 2.1.4 Build 3)  -->
+  <defs>
+    <style>
+      .st0 {
+        fill: #fff;
+      }
+    </style>
+  </defs>
+  <g>
+    <g>
+      <circle class="st0" cx="358.2" cy="447.4" r="66.1"/>
+      <circle class="st0" cx="358.2" cy="213.4" r="66.1"/>
+    </g>
+    <g>
+      <circle class="st0" cx="241.2" cy="330.4" r="66.1"/>
+      <circle class="st0" cx="475.3" cy="330.4" r="66.1"/>
+    </g>
+  </g>
+  <path class="st0" d="M629.1,0H87.3C39.1,0,0,40.2,0,89.7v417.8c0,49.6,39.1,89.7,87.3,89.7h541.8c48.2,0,87.3-40.2,87.3-89.7V89.7c0-49.6-39.1-89.7-87.3-89.7ZM674.1,492.1c0,31-24.5,56.2-54.7,56.2H104.8c-30.2,0-54.7-25.2-54.7-56.2V106.9h624v385.2Z"/>
+</svg>

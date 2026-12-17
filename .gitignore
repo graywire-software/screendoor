@@ -1,0 +1,40 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Build & Release Artifacts
+build/
+dist/
+DerivedData/
+.build/
+*.app/
+*.dSYM/
+*.dSYM
+*.dmg
+*.zip
+*.pkg
+*.ipa
+
+# Xcode User / Workspace State
+xcuserdata/
+*.xcuserstate
+*.xcuserdatad/
+*.moved-aside
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+ScreenDoor.xcodeproj/xcuserdata/
+ScreenDoor.xcodeproj/project.xcworkspace/xcuserdata/
+ScreenDoor.xcodeproj/project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist
+
+# Swift Package Manager & Editors
+.swiftpm/
+.vscode/
+.idea/
