@@ -53,15 +53,17 @@ enum FrameInterpolationMode: String, CaseIterable, Identifiable, Sendable {
 }
 
 enum CapturePixelFormatPreference: String, CaseIterable, Identifiable, Sendable {
-    case nv12 = "NV12 (420v)"
+    case auto = "Auto (Uncompressed)"
     case yuy2 = "YUY2 (4:2:2)"
+    case nv12 = "NV12 (420v)"
 
     var id: String { rawValue }
 
     var description: String {
         switch self {
-        case .nv12: return "NV12 (Lowest USB Bandwidth)"
-        case .yuy2: return "YUY2 4:2:2 (Sharper Chroma)"
+        case .auto: return "Auto (Best Uncompressed)"
+        case .yuy2: return "YUY2 4:2:2 (Uncompressed)"
+        case .nv12: return "NV12 (420v)"
         }
     }
 }
@@ -69,6 +71,13 @@ enum CapturePixelFormatPreference: String, CaseIterable, Identifiable, Sendable 
 enum ColorRangeMode: String, CaseIterable, Identifiable, Sendable {
     case limited = "Limited (HDMI)"
     case full = "Full (0–255)"
+
+    var id: String { rawValue }
+}
+
+enum ColorMatrixMode: String, CaseIterable, Identifiable, Sendable {
+    case bt709 = "BT.709 (HD / HDMI)"
+    case bt601 = "BT.601 (SD / Legacy)"
 
     var id: String { rawValue }
 }
@@ -94,6 +103,7 @@ struct RenderSettingsSnapshot: Sendable {
     var upscaling: UpscalingMode = .off
     var interpolation: FrameInterpolationMode = .off
     var colorRange: ColorRangeMode = .limited
+    var colorMatrix: ColorMatrixMode = .bt709
     var sharpness: Float = 0.0
     var displaySyncEnabled: Bool = true
 }
@@ -137,6 +147,9 @@ final class AppState {
     var colorRangeMode: ColorRangeMode = .limited {
         didSet { syncRenderSettings() }
     }
+    var colorMatrixMode: ColorMatrixMode = .bt709 {
+        didSet { syncRenderSettings() }
+    }
     var sharpness: Double = 0.0 {
         didSet { syncRenderSettings() }
     }
@@ -148,7 +161,7 @@ final class AppState {
     }
 
     // Capture settings
-    var preferredPixelFormat: CapturePixelFormatPreference = .nv12 {
+    var preferredPixelFormat: CapturePixelFormatPreference = .auto {
         didSet { onVideoConfigChanged?() }
     }
     var availableVideoDevices: [CaptureDeviceInfo] = []
@@ -216,6 +229,7 @@ final class AppState {
             upscaling: upscalingMode,
             interpolation: interpolationMode,
             colorRange: colorRangeMode,
+            colorMatrix: colorMatrixMode,
             sharpness: Float(sharpness),
             displaySyncEnabled: displaySyncEnabled
         )

@@ -194,6 +194,7 @@ final class VideoCaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
             }
 
             session.commitConfiguration()
+            renderer.setActiveFormatIsMJPEG(chosen?.isDecompressedFromMJPEG ?? false)
             renderer.resetState()
 
             if !isPausedForTestPattern {
@@ -260,6 +261,7 @@ final class VideoCaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
         let minDuration: CMTime
         let maxDuration: CMTime
         let fourCC: OSType
+        let isDecompressedFromMJPEG: Bool
 
         var metalZeroCopyPixelFormat: OSType {
             switch fourCC {
@@ -280,13 +282,6 @@ final class VideoCaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
         for device: AVCaptureDevice,
         preference: CapturePixelFormatPreference
     ) -> SelectedFormat? {
-        let preferredFourCC: OSType = (preference == .nv12)
-            ? kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-            : kCVPixelFormatType_422YpCbCr8_yuvs
-        let alternateFourCC: OSType = (preference == .nv12)
-            ? kCVPixelFormatType_422YpCbCr8_yuvs
-            : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-
         var best: SelectedFormat?
         var bestScore = Int.min
 
@@ -296,6 +291,13 @@ final class VideoCaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
             let w = Int(dims.width)
             let h = Int(dims.height)
             let fourCC = CMFormatDescriptionGetMediaSubType(desc)
+
+            // macOS CoreMediaIO exposes MJPEG UVC streams as synthetic 420v formats tagged with
+            // `com.apple.cmio.format_extension.decompressed_from_format_type` (e.g. 'dmb1').
+            // Those undergo JPEG compression + CMIO decompression (which also double-compresses
+            // limited-range HDMI luma/chroma on cards like MacroSilicon MS2130!).
+            let exts = CMFormatDescriptionGetExtensions(desc) as? [String: Any]
+            let isDecompressedFromMJPEG = (exts?["com.apple.cmio.format_extension.decompressed_from_format_type"] != nil)
 
             guard let bestRange = fmt.videoSupportedFrameRateRanges.max(by: { $0.maxFrameRate < $1.maxFrameRate }) else {
                 continue
@@ -322,13 +324,47 @@ final class VideoCaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
                 score += Int(bestRange.maxFrameRate * 500)
             }
 
-            // Prefer uncompressed zero-copy pixel formats over MJPEG (which adds decode latency!)
-            if fourCC == preferredFourCC {
-                score += 10_000
-            } else if fourCC == alternateFourCC || fourCC == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange || fourCC == kCVPixelFormatType_422YpCbCr8 {
-                score += 8_000
-            } else if fourCC == kCVPixelFormatType_32BGRA {
-                score += 6_000
+            // Pixel format scoring
+            switch preference {
+            case .auto:
+                // Always prefer true uncompressed USB streams over CMIO-decompressed MJPEG!
+                if !isDecompressedFromMJPEG {
+                    score += 25_000
+                }
+                if fourCC == kCVPixelFormatType_422YpCbCr8_yuvs || fourCC == kCVPixelFormatType_422YpCbCr8 {
+                    score += 10_000
+                } else if fourCC == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange || fourCC == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange {
+                    score += 9_000
+                } else if fourCC == kCVPixelFormatType_32BGRA {
+                    score += 8_000
+                }
+
+            case .yuy2:
+                if !isDecompressedFromMJPEG {
+                    score += 15_000
+                }
+                if fourCC == kCVPixelFormatType_422YpCbCr8_yuvs {
+                    score += 12_000
+                } else if fourCC == kCVPixelFormatType_422YpCbCr8 {
+                    score += 10_000
+                } else if fourCC == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange || fourCC == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange {
+                    score += 6_000
+                } else if fourCC == kCVPixelFormatType_32BGRA {
+                    score += 5_000
+                }
+
+            case .nv12:
+                if fourCC == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange {
+                    score += 12_000
+                    if !isDecompressedFromMJPEG { score += 5_000 }
+                } else if fourCC == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange {
+                    score += 10_000
+                    if !isDecompressedFromMJPEG { score += 5_000 }
+                } else if fourCC == kCVPixelFormatType_422YpCbCr8_yuvs || fourCC == kCVPixelFormatType_422YpCbCr8 {
+                    score += 6_000
+                } else if fourCC == kCVPixelFormatType_32BGRA {
+                    score += 5_000
+                }
             }
 
             if score > bestScore {
@@ -340,7 +376,8 @@ final class VideoCaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
                     maxFPS: bestRange.maxFrameRate,
                     minDuration: bestRange.minFrameDuration,
                     maxDuration: bestRange.maxFrameDuration,
-                    fourCC: fourCC
+                    fourCC: fourCC,
+                    isDecompressedFromMJPEG: isDecompressedFromMJPEG
                 )
             }
         }

@@ -49,6 +49,12 @@ struct SettingsWindowView: View {
                         Text(range.rawValue).tag(range)
                     }
                 }
+
+                Picker("Color Matrix", selection: $state.colorMatrixMode) {
+                    ForEach(ColorMatrixMode.allCases) { matrix in
+                        Text(matrix.rawValue).tag(matrix)
+                    }
+                }
             }
 
             Divider()

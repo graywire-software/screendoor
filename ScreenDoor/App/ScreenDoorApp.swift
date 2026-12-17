@@ -369,6 +369,17 @@ struct ScreenDoorApp: App {
                     }
                 }
 
+                Menu("Color Matrix") {
+                    ForEach(ColorMatrixMode.allCases) { matrix in
+                        Button {
+                            controller.appState.colorMatrixMode = matrix
+                        } label: {
+                            let active = controller.appState.colorMatrixMode == matrix
+                            Text(active ? "✓ \(matrix.rawValue)" : matrix.rawValue)
+                        }
+                    }
+                }
+
                 Toggle("Display VSync", isOn: Binding(
                     get: { controller.appState.displaySyncEnabled },
                     set: { controller.appState.displaySyncEnabled = $0 }

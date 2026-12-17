@@ -4,22 +4,34 @@ using namespace metal;
 struct ColorConversionUniforms {
     uint fullRange;   // 0 = Video/Limited (16-235, HDMI default), 1 = Full (0-255)
     uint packedOrder; // 0 = yuvs (Y0 Cb Y1 Cr), 1 = 2vuy (Cb Y0 Cr Y1)
+    uint colorMatrix; // 0 = BT.709 (HD / HDMI default), 1 = BT.601 (SD / legacy)
+    uint _pad;
 };
 
-static inline float3 bt709ToRGB(float y, float cb, float cr, bool fullRange) {
+static inline float3 ycbcrToRGB(float y, float cb, float cr, bool fullRange, uint colorMatrix) {
     float yf, cbf, crf;
     if (fullRange) {
         yf  = y;
-        cbf = cb - 0.5f;
-        crf = cr - 0.5f;
+        cbf = cb - 128.0f / 255.0f;
+        crf = cr - 128.0f / 255.0f;
     } else {
         yf  = (y  - 16.0f  / 255.0f) * (255.0f / 219.0f);
         cbf = (cb - 128.0f / 255.0f) * (255.0f / 224.0f);
         crf = (cr - 128.0f / 255.0f) * (255.0f / 224.0f);
     }
-    float r = yf + 1.5748f * crf;
-    float g = yf - 0.187324f * cbf - 0.468124f * crf;
-    float b = yf + 1.8556f * cbf;
+
+    float r, g, b;
+    if (colorMatrix == 1u) {
+        // ITU-R BT.601
+        r = yf + 1.402f * crf;
+        g = yf - 0.344136f * cbf - 0.714136f * crf;
+        b = yf + 1.772f * cbf;
+    } else {
+        // ITU-R BT.709
+        r = yf + 1.5748f * crf;
+        g = yf - 0.187324f * cbf - 0.468124f * crf;
+        b = yf + 1.8556f * cbf;
+    }
     return saturate(float3(r, g, b));
 }
 
@@ -40,7 +52,7 @@ kernel void convertNV12ToBGRA(
     float2 uv = (float2(gid) + 0.5f) / float2(w, h);
     float2 cbcr = cbcrTex.sample(linearSampler, uv).rg;
 
-    float3 rgb = bt709ToRGB(y, cbcr.x, cbcr.y, u.fullRange != 0);
+    float3 rgb = ycbcrToRGB(y, cbcr.x, cbcr.y, u.fullRange != 0, u.colorMatrix);
     outTex.write(float4(rgb, 1.0f), gid);
 }
 
@@ -83,7 +95,7 @@ kernel void convertYUY2ToBGRA(
         }
     }
 
-    float3 rgb = bt709ToRGB(y, cb, cr, u.fullRange != 0);
+    float3 rgb = ycbcrToRGB(y, cb, cr, u.fullRange != 0, u.colorMatrix);
     outTex.write(float4(rgb, 1.0f), gid);
 }
 

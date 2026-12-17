@@ -117,6 +117,8 @@ final class MetalRenderer: @unchecked Sendable {
     private struct ColorConversionUniforms {
         var fullRange: UInt32
         var packedOrder: UInt32
+        var colorMatrix: UInt32
+        var _pad: UInt32 = 0
     }
 
     private struct PresentUniforms {
@@ -203,6 +205,9 @@ final class MetalRenderer: @unchecked Sendable {
         self.metalLayer = metalLayer
         metalLayer.device = device
         metalLayer.pixelFormat = .bgra8Unorm
+        // Tag output as sRGB (Rec.709 primaries + sRGB display gamma) so Display P3 Macs
+        // color-manage accurately without oversaturating reds or lifting shadows.
+        metalLayer.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         metalLayer.framebufferOnly = true
         metalLayer.maximumDrawableCount = 2 // Lowest swapchain latency!
         metalLayer.allowsNextDrawableTimeout = true
@@ -240,6 +245,15 @@ final class MetalRenderer: @unchecked Sendable {
         }
     }
 
+    // Whether the active UVC capture format is CMIO-decompressed from MJPEG (for telemetry display)
+    private var activeFormatIsMJPEG: Bool = false
+
+    func setActiveFormatIsMJPEG(_ isMJPEG: Bool) {
+        ingestQueue.async { [weak self] in
+            self?.activeFormatIsMJPEG = isMJPEG
+        }
+    }
+
     // MARK: - Frame Ingestion (called directly on ingestQueue from AVCaptureVideoDataOutput or TestPattern)
 
     func ingest(pixelBuffer: CVPixelBuffer) {
@@ -259,7 +273,7 @@ final class MetalRenderer: @unchecked Sendable {
             }
             m.inputWidth = width
             m.inputHeight = height
-            m.pixelFormatName = Self.pixelFormatLabel(pixelFormat)
+            m.pixelFormatName = Self.pixelFormatLabel(pixelFormat, isMJPEG: activeFormatIsMJPEG)
         }
 
         // Detect mode transition to reset interpolation history cleanly
@@ -329,6 +343,7 @@ final class MetalRenderer: @unchecked Sendable {
             pixelBuffer: pixelBuffer,
             pixelFormat: pixelFormat,
             fullRange: settings.colorRange == .full,
+            colorMatrix: settings.colorMatrix,
             destination: targetColorTex
         ))
 
@@ -447,6 +462,7 @@ final class MetalRenderer: @unchecked Sendable {
             pixelBuffer: pixelBuffer,
             pixelFormat: pixelFormat,
             fullRange: settings.colorRange == .full,
+            colorMatrix: settings.colorMatrix,
             destination: currTex
         ))
 
@@ -603,6 +619,7 @@ final class MetalRenderer: @unchecked Sendable {
             pixelBuffer: pixelBuffer,
             pixelFormat: pixelFormat,
             fullRange: settings.colorRange == .full,
+            colorMatrix: settings.colorMatrix,
             destination: currTex
         ))
 
@@ -742,11 +759,13 @@ final class MetalRenderer: @unchecked Sendable {
         pixelBuffer: CVPixelBuffer,
         pixelFormat: OSType,
         fullRange: Bool,
+        colorMatrix: ColorMatrixMode,
         destination: MTLTexture
     ) -> [CVMetalTexture] {
         guard let cache = textureCache else { return [] }
         let width = destination.width
         let height = destination.height
+        let matrixCode: UInt32 = (colorMatrix == .bt601) ? 1 : 0
 
         switch pixelFormat {
         case kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
@@ -767,7 +786,7 @@ final class MetalRenderer: @unchecked Sendable {
                 return []
             }
             let effectiveFull = fullRange || (pixelFormat == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange)
-            var uniforms = ColorConversionUniforms(fullRange: effectiveFull ? 1 : 0, packedOrder: 0)
+            var uniforms = ColorConversionUniforms(fullRange: effectiveFull ? 1 : 0, packedOrder: 0, colorMatrix: matrixCode)
             enc.label = "ScreenDoor.ConvertNV12"
             enc.setComputePipelineState(convertNV12PSO)
             enc.setTexture(yTex, index: 0)
@@ -792,7 +811,7 @@ final class MetalRenderer: @unchecked Sendable {
                 return []
             }
             let packedOrder: UInt32 = (pixelFormat == kCVPixelFormatType_422YpCbCr8_yuvs) ? 0 : 1
-            var uniforms = ColorConversionUniforms(fullRange: fullRange ? 1 : 0, packedOrder: packedOrder)
+            var uniforms = ColorConversionUniforms(fullRange: fullRange ? 1 : 0, packedOrder: packedOrder, colorMatrix: matrixCode)
             enc.label = "ScreenDoor.ConvertYUY2"
             enc.setComputePipelineState(convertYUY2PSO)
             enc.setTexture(packedTex, index: 0)
@@ -1210,10 +1229,10 @@ final class MetalRenderer: @unchecked Sendable {
         )
     }
 
-    private static func pixelFormatLabel(_ fmt: OSType) -> String {
+    private static func pixelFormatLabel(_ fmt: OSType, isMJPEG: Bool) -> String {
         switch fmt {
-        case kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange: return "NV12"
-        case kCVPixelFormatType_420YpCbCr8BiPlanarFullRange:  return "NV12 Full"
+        case kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange: return isMJPEG ? "NV12 (MJPEG)" : "NV12"
+        case kCVPixelFormatType_420YpCbCr8BiPlanarFullRange:  return isMJPEG ? "NV12 Full (MJPEG)" : "NV12 Full"
         case kCVPixelFormatType_422YpCbCr8_yuvs:              return "YUY2 4:2:2"
         case kCVPixelFormatType_422YpCbCr8:                   return "UYVY 4:2:2"
         case kCVPixelFormatType_32BGRA:                       return "BGRA"
