@@ -203,6 +203,13 @@ final class AppState {
 
     // UI state
     var showTelemetryHUD: Bool = false
+    var keepScreenAwake: Bool = true {
+        didSet {
+            if oldValue != keepScreenAwake {
+                onKeepScreenAwakeChanged?(keepScreenAwake)
+            }
+        }
+    }
     var captureStatusMessage: String = "Searching for USB capture card…"
     var isReceivingSignal: Bool = false
     var isMetalFXSpatialSupported: Bool = true
@@ -221,6 +228,7 @@ final class AppState {
     var onAudioGainChanged: (() -> Void)?
     var onInterpolationModeChanged: ((FrameInterpolationMode) -> Void)?
     var onDisplaySyncChanged: ((Bool) -> Void)?
+    var onKeepScreenAwakeChanged: ((Bool) -> Void)?
     var onTestPatternToggled: ((Bool) -> Void)?
     var onTestPatternCadenceChanged: ((TestPatternCadence) -> Void)?
 

@@ -12,6 +12,7 @@ final class ScreenDoorController {
     let volumeHUD = VolumeHUDController()
 
     private var telemetryTask: Task<Void, Never>?
+    private var screenAwakeActivity: NSObjectProtocol?
 
     init() {
         do {
@@ -24,6 +25,7 @@ final class ScreenDoorController {
         self.testPattern = TestPatternGenerator(renderer: renderer)
 
         wireCallbacks()
+        updateKeepScreenAwake(appState.keepScreenAwake)
         startTelemetryPolling()
         videoCapture.start()
         audioEngine.start()
@@ -32,6 +34,12 @@ final class ScreenDoorController {
             runAutomatedSelfTest()
         } else if CommandLine.arguments.contains("--dump-menus") {
             runMenuDump()
+        }
+    }
+
+    isolated deinit {
+        if let token = screenAwakeActivity {
+            ProcessInfo.processInfo.endActivity(token)
         }
     }
 
@@ -50,6 +58,20 @@ final class ScreenDoorController {
 
     func toggleVolumeSlider() {
         volumeHUD.toggle(state: appState)
+    }
+
+    private func updateKeepScreenAwake(_ enabled: Bool) {
+        if enabled {
+            if screenAwakeActivity == nil {
+                screenAwakeActivity = ProcessInfo.processInfo.beginActivity(
+                    options: [.idleDisplaySleepDisabled, .userInitiated],
+                    reason: "Keep screen awake during ScreenDoor playback"
+                )
+            }
+        } else if let token = screenAwakeActivity {
+            ProcessInfo.processInfo.endActivity(token)
+            screenAwakeActivity = nil
+        }
     }
 
     private func runMenuDump() {
@@ -171,6 +193,9 @@ final class ScreenDoorController {
         appState.onDisplaySyncChanged = { [weak self] enabled in
             self?.renderer.updateDisplaySync(enabled)
         }
+        appState.onKeepScreenAwakeChanged = { [weak self] enabled in
+            self?.updateKeepScreenAwake(enabled)
+        }
         appState.onTestPatternToggled = { [weak self] active in
             guard let self else { return }
             self.renderer.resetState()
@@ -239,7 +264,7 @@ struct ScreenDoorApp: App {
             CommandGroup(replacing: .pasteboard) {}
             CommandGroup(replacing: .textEditing) {}
 
-            // MARK: - View Menu (Performance Overlay, Settings, + native macOS Enter Full Screen)
+            // MARK: - View Menu (Performance Overlay, Keep Screen Awake, Settings, + native macOS Enter Full Screen)
             CommandGroup(replacing: .sidebar) {}
             CommandGroup(replacing: .toolbar) {
                 Toggle("Performance Overlay", isOn: Binding(
@@ -247,6 +272,11 @@ struct ScreenDoorApp: App {
                     set: { controller.appState.showTelemetryHUD = $0 }
                 ))
                 .keyboardShortcut("i", modifiers: [])
+
+                Toggle("Keep Screen Awake", isOn: Binding(
+                    get: { controller.appState.keepScreenAwake },
+                    set: { controller.appState.keepScreenAwake = $0 }
+                ))
 
                 Button("Settings…") {
                     openWindow(id: "settings")

@@ -7,7 +7,8 @@ Playback-only viewer for playing 1080p game consoles (and other HDMI devices) th
 ## Features
 
 - **Ultra-Low-Latency 1080p 60fps UVC Capture**
-  - Zero-copy `IOSurface` → `CVMetalTextureCache` → Metal compute pipeline supporting uncompressed `NV12` (`420v`) and `YUY2` (`yuvs`) 4:2:2 BT.709 color conversion directly on the GPU.
+  - Automatically prefers true uncompressed UVC streams (`YUY2` 4:2:2 / native `NV12`) over macOS CoreMediaIO MJPEG-decompressed `420v` formats (`Auto (Best Uncompressed)`), avoiding JPEG decode latency and limited-range black-level crushing.
+  - Zero-copy `IOSurface` → `CVMetalTextureCache` → Metal compute pipeline supporting `YUY2` (`yuvs`/`2vuy`) and `NV12` (`420v`/`420f`) with selectable **BT.709** / **BT.601** color matrices and **Limited (HDMI)** / **Full (0–255)** range, presented into an explicit **sRGB**-managed `CAMetalLayer` for accurate blacks and reds on Display P3 Macs.
   - Configured for minimal buffering (`alwaysDiscardsLateVideoFrames = true`, `maximumDrawableCount = 2`) with direct capture-driven presentation in native 60fps mode (avoiding out-of-phase display-link latency).
   - Automatically locks 60fps frame duration after `AVCaptureSession.startRunning()` for USB capture cards (such as MacroSilicon UVC dongles) whose macOS driver otherwise resets to 20fps.
 - **MetalFX Spatial Upscaling (`1` / `2` / `3`)**
@@ -21,7 +22,8 @@ Playback-only viewer for playing 1080p game consoles (and other HDMI devices) th
   - Includes a floating Liquid Glass volume slider (`Audio → Adjust volume`) synchronized with the Settings window.
 - **Clean Gaming UI & Performance Overlay (`I`)**
   - Distraction-free, full-bleed video canvas with all controls tucked into the native macOS menu bar (**View**, **Video**, **Audio**) and a standalone **Settings** window (`⌘,`).
-  - Optional live telemetry HUD displaying capture FPS, display FPS, GPU time, capture-to-present latency, resolution/format pipeline, and frame-pacing sparkline.
+  - **Keep Screen Awake** (**View → Keep Screen Awake**, enabled by default) prevents macOS display and idle sleep while playing with a game controller.
+  - Optional live telemetry HUD (off by default, toggle with `I`) displaying capture FPS, display FPS, GPU time, capture-to-present latency, resolution/format pipeline, and frame-pacing sparkline.
 - **Built-in 1080p Motion Test Pattern (`T`)**
   - Generates 1080p 60fps or 30fps-in-60Hz test patterns so you can benchmark and inspect MetalFX upscaling and frame interpolation without a console attached.
 
@@ -39,11 +41,13 @@ Playback-only viewer for playing 1080p game consoles (and other HDMI devices) th
 
 | Key | Menu | Action |
 | --- | --- | --- |
-| `I` | View → Performance Overlay | Toggle Live Telemetry Overlay |
+| `I` | View → Performance Overlay | Toggle Live Telemetry Overlay (Off by Default) |
+| — | View → Keep Screen Awake | Prevent Display & Idle Sleep (On by Default) |
 | `⌘,` | View → Settings… | Open Settings Window |
 | `^⌘F` or Double-Click | View → Enter Full Screen | Toggle Fullscreen |
 | `1` / `2` / `3` | Video → MetalFX Spatial Upscaling | Off (1080p) / MetalFX 1440p / MetalFX 4K |
 | `Q` / `W` / `E` | Video → MetalFX Frame Interpolation | Off / 30 → 60 fps / 60 → 120 fps |
+| — | Video → USB Pixel Format / Range / Matrix | Auto Uncompressed/YUY2/NV12, Limited/Full, BT.709/BT.601 |
 | `T` | Video → Capture Device | Toggle 1080p Motion Test Pattern |
 | `⌘R` | Video → Capture Device | Refresh Video Devices |
 | `M` | Audio → Mute Audio | Mute / Unmute Capture Audio |
@@ -98,7 +102,7 @@ ScreenDoor/
 │   ├── OpticalFlowEstimator.swift   # 4-level pyramidal Lucas-Kanade optical flow
 │   └── MetalDisplayView.swift       # CAMetalLayer host & 120Hz CAMetalDisplayLink
 ├── Shaders/
-│   ├── VideoConversion.metal        # NV12/YUY2 BT.709 kernels & CAS present shader
+│   ├── VideoConversion.metal        # NV12/YUY2 BT.709/BT.601 kernels & CAS present shader
 │   └── OpticalFlow.metal            # Luma pyramid, coarse match, LK refinement & smooth
 ├── UI/
 │   ├── ContentView.swift            # Full-bleed viewport & telemetry overlay host
