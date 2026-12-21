@@ -39,3 +39,22 @@ ScreenDoor.xcodeproj/project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist
 .swiftpm/
 .vscode/
 .idea/
+
+# Windows / Visual Studio / .NET / CMake
+windows/build/
+windows/packages/
+windows/**/bin/
+windows/**/obj/
+windows/**/x64/
+windows/**/.vs/
+*.user
+*.suo
+*.sln.docstates
+*.VC.db
+*.ipch
+*.ilk
+*.exp
+*.tlog
+*.log
+*.onnx
+!windows/models/README.md
