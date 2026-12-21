@@ -1,4 +1,5 @@
-<img width="512" height="512" alt="ScreenDoor app icon" src="https://github.com/user-attachments/assets/c2e2a925-d7e6-4079-b7e3-cd876425fa2a" />
+<img width="256" height="256" alt="ScreenDoor icon" src="https://github.com/user-attachments/assets/0cae8c1b-9600-4dcb-977c-eab2bd7148ad" />
+
 
 # ScreenDoor
 
